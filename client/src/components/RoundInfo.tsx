@@ -1,16 +1,19 @@
 import { useGameStore } from '../store/gameStore';
 
 export function RoundInfo() {
-  const game = useGameStore((s) => s.game);
-  if (!game || game.phase !== 'playing') return null;
+  const { game, playerId } = useGameStore();
+  if (!game || game.phase !== 'playing' || !playerId) return null;
 
-  const activePlayer = game.players[game.activeIndex];
+  const myRound = game.playerRounds[playerId];
+  const readyCount = game.players.filter((p) => game.playerRounds[p.id]?.ready).length;
 
   return (
     <div className="flex items-center justify-between text-sm text-gray-400">
-      <span>Round {game.round.roundNumber}/10</span>
-      <span className="text-white font-medium">{activePlayer?.name}'s turn</span>
-      <span>Roll {game.round.rollNumber}/3</span>
+      <span>Round {game.roundNumber}/10</span>
+      {readyCount > 0 && (
+        <span className="text-yellow-300">{readyCount}/{game.players.length} ready</span>
+      )}
+      <span>Roll {myRound?.rollNumber ?? 0}/3</span>
     </div>
   );
 }

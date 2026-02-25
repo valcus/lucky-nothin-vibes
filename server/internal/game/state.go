@@ -15,6 +15,7 @@ const (
 type TurnPhase string
 
 const (
+	TurnPreRoll        TurnPhase = "pre_roll"
 	TurnRolling        TurnPhase = "rolling"
 	TurnLocking        TurnPhase = "locking"
 	TurnStraightChoice TurnPhase = "straight_choice"
@@ -36,11 +37,11 @@ type Player struct {
 }
 
 type RoundState struct {
-	RoundNumber int       `json:"roundNumber"`
-	RollNumber  int       `json:"rollNumber"`
-	Dice        [6]Die    `json:"dice"`
-	TurnPhase   TurnPhase `json:"turnPhase"`
-	RoundScore  int       `json:"roundScore"`
+	RollNumber int       `json:"rollNumber"`
+	Dice       [6]Die    `json:"dice"`
+	TurnPhase  TurnPhase `json:"turnPhase"`
+	RoundScore int       `json:"roundScore"`
+	Ready      bool      `json:"ready"`
 }
 
 type Game struct {
@@ -48,8 +49,8 @@ type Game struct {
 	Code        string    `json:"code"`
 	Phase       GamePhase `json:"phase"`
 	Players     []Player  `json:"players"`
-	ActiveIndex int       `json:"activeIndex"`
-	Round       RoundState `json:"round"`
+	RoundNumber int       `json:"roundNumber"`
+	PlayerRounds map[string]*RoundState `json:"playerRounds"`
 	Version     int       `json:"version"`
 
 	// RoundScores tracks each player's score per round for the scoreboard.
@@ -83,11 +84,21 @@ func (g *Game) PlayerByID(id string) *Player {
 	return nil
 }
 
-func (g *Game) ActivePlayer() *Player {
-	if g.ActiveIndex < 0 || g.ActiveIndex >= len(g.Players) {
+func (g *Game) PlayerRound(playerID string) *RoundState {
+	if g.PlayerRounds == nil {
 		return nil
 	}
-	return &g.Players[g.ActiveIndex]
+	return g.PlayerRounds[playerID]
+}
+
+func (g *Game) AllReady() bool {
+	for _, p := range g.Players {
+		pr := g.PlayerRounds[p.ID]
+		if pr == nil || !pr.Ready {
+			return false
+		}
+	}
+	return true
 }
 
 const MaxPlayers = 64

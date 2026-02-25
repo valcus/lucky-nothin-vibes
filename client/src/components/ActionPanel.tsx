@@ -57,24 +57,37 @@ export function ActionPanel() {
     return <FinishedPanel />;
   }
 
-  // Playing: only active player gets controls
-  const isActive = game.players[game.activeIndex]?.id === playerId;
-  if (!isActive) {
-    const activePlayer = game.players[game.activeIndex];
+  // Playing: each player sees their own controls
+  if (!playerId) return null;
+  const myRound = game.playerRounds[playerId];
+  if (!myRound) return null;
+
+  // Player already ready — show waiting message
+  if (myRound.ready) {
+    const readyCount = game.players.filter((p) => game.playerRounds[p.id]?.ready).length;
     return (
       <div className="text-center text-gray-400 py-4">
-        Waiting for {activePlayer?.name}...
+        Waiting for other players... ({readyCount}/{game.players.length} ready)
       </div>
     );
   }
 
-  const showPreview = game.round.turnPhase !== 'all_match' && game.round.dice.length > 0;
+  const showPreview = myRound.turnPhase !== 'all_match' && myRound.turnPhase !== 'pre_roll' && myRound.dice.length > 0;
 
-  switch (game.round.turnPhase) {
+  switch (myRound.turnPhase) {
+    case 'pre_roll':
+      return (
+        <button
+          onClick={() => sendAction({ type: 'roll' })}
+          className="w-full py-4 bg-blue-600 hover:bg-blue-500 rounded-lg font-bold text-xl transition-colors"
+        >
+          Roll
+        </button>
+      );
     case 'rolling':
       return (
         <div className="space-y-2">
-          {showPreview && <TurnScorePreview dice={game.round.dice} />}
+          {showPreview && <TurnScorePreview dice={myRound.dice} />}
           <RollPanel />
         </div>
       );
@@ -87,7 +100,7 @@ export function ActionPanel() {
     case 'scoring':
       return (
         <div className="space-y-2">
-          {showPreview && <TurnScorePreview dice={game.round.dice} />}
+          {showPreview && <TurnScorePreview dice={myRound.dice} />}
           <ScoringPanel />
         </div>
       );
@@ -97,9 +110,11 @@ export function ActionPanel() {
 }
 
 function RollPanel() {
-  const { game, sendAction } = useGameStore();
-  if (!game) return null;
-  const canRoll = game.round.rollNumber < 3;
+  const { game, playerId, sendAction } = useGameStore();
+  if (!game || !playerId) return null;
+  const myRound = game.playerRounds[playerId];
+  if (!myRound) return null;
+  const canRoll = myRound.rollNumber < 3;
 
   return (
     <div className="space-y-2">
@@ -108,7 +123,7 @@ function RollPanel() {
           onClick={() => sendAction({ type: 'roll' })}
           className="w-full py-3 bg-blue-600 hover:bg-blue-500 rounded-lg font-bold text-lg transition-colors"
         >
-          Roll ({3 - game.round.rollNumber} left)
+          Roll ({3 - myRound.rollNumber} left)
         </button>
       ) : (
         <div className="text-center text-gray-400 py-4">No rolls remaining</div>
@@ -118,13 +133,14 @@ function RollPanel() {
 }
 
 function LockPanel() {
-  const { game, sendAction } = useGameStore();
-  const [selectedValue, setSelectedValue] = useState<number | null>(null);
-  if (!game) return null;
+  const { game, playerId, sendAction, lockPreviewValue: selectedValue, setLockPreviewValue: setSelectedValue } = useGameStore();
+  if (!game || !playerId) return null;
+  const myRound = game.playerRounds[playerId];
+  if (!myRound) return null;
 
   // Find all tied most-common values (including already-locked ones)
   const freq: Record<number, number> = {};
-  for (const d of game.round.dice) {
+  for (const d of myRound.dice) {
     freq[d.value] = (freq[d.value] || 0) + 1;
   }
   const maxFreq = Math.max(...Object.values(freq));
@@ -134,7 +150,7 @@ function LockPanel() {
 
   // Simulate LockOnlyValue: unlock all, then lock dice matching selectedValue
   const previewDice = selectedValue !== null
-    ? game.round.dice.map((d) => ({ ...d, locked: d.value === selectedValue }))
+    ? myRound.dice.map((d) => ({ ...d, locked: d.value === selectedValue }))
     : null;
 
   return (
@@ -144,7 +160,7 @@ function LockPanel() {
       <div className="flex gap-3 justify-center">
         {tiedValues.map((v) => {
           const isSelected = selectedValue === v;
-          const alreadyLocked = !game.round.dice.some((d) => d.value === v && !d.locked);
+          const alreadyLocked = !myRound.dice.some((d) => d.value === v && !d.locked);
           return (
             <button
               key={v}
@@ -177,17 +193,19 @@ function LockPanel() {
 }
 
 function StraightPanel() {
-  const { game, sendAction } = useGameStore();
+  const { game, playerId, sendAction } = useGameStore();
   const [selectedAdd, setSelectedAdd] = useState<boolean | null>(null);
-  if (!game) return null;
+  if (!game || !playerId) return null;
+  const myRound = game.playerRounds[playerId];
+  if (!myRound) return null;
 
-  const currentTotal = computeScore(game.round.dice).total;
+  const currentTotal = computeScore(myRound.dice).total;
   const previewScore = selectedAdd !== null ? currentTotal + (selectedAdd ? 21 : -21) : null;
 
   return (
     <div className="space-y-3">
       <p className="text-center text-purple-300 font-medium">Straight! Add or subtract 21?</p>
-      <TurnScorePreview dice={game.round.dice} />
+      <TurnScorePreview dice={myRound.dice} />
       {previewScore !== null && (
         <p className="text-center text-sm">
           With straight:{' '}
@@ -249,10 +267,12 @@ function AllMatchPanel() {
 }
 
 function ScoringPanel() {
-  const { game, sendAction } = useGameStore();
-  if (!game) return null;
+  const { game, playerId, sendAction } = useGameStore();
+  if (!game || !playerId) return null;
+  const myRound = game.playerRounds[playerId];
+  if (!myRound) return null;
 
-  const score = game.round.roundScore;
+  const score = myRound.roundScore;
 
   return (
     <div className="space-y-3 text-center">
@@ -263,10 +283,10 @@ function ScoringPanel() {
         </span>
       </p>
       <button
-        onClick={() => sendAction({ type: 'next_turn' })}
+        onClick={() => sendAction({ type: 'ready' })}
         className="px-6 py-3 bg-blue-600 hover:bg-blue-500 rounded-lg font-bold text-lg transition-colors"
       >
-        Next Turn
+        Ready
       </button>
     </div>
   );

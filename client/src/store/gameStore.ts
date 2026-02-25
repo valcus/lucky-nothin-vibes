@@ -9,6 +9,7 @@ interface GameStore {
   error: string | null;
   ws: GameWebSocket | null;
   kicked: boolean;
+  lockPreviewValue: number | null;
 
   createGame: (playerName: string) => Promise<string>;
   joinGame: (code: string, playerName: string) => Promise<void>;
@@ -16,6 +17,7 @@ interface GameStore {
   sendAction: (msg: ClientMessage) => void;
   updateGame: (game: Game) => void;
   setError: (error: string | null) => void;
+  setLockPreviewValue: (v: number | null) => void;
   disconnect: () => void;
   leaveGame: () => void;
   kickPlayer: (targetId: string) => void;
@@ -28,6 +30,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   error: null,
   ws: null,
   kicked: false,
+  lockPreviewValue: null,
 
   createGame: async (playerName: string) => {
     const res = await fetch('/api/games', {
@@ -74,7 +77,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
           set({ ws: null, game: null, playerId: null, gameCode: null, kicked: true, error: null });
           return;
         }
-        set({ game: msg.game, error: null });
+        set({ game: msg.game, error: null, lockPreviewValue: null });
       } else if (msg.type === 'error') {
         set({ error: msg.error || 'Unknown error' });
       }
@@ -87,7 +90,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
     get().ws?.send(msg);
   },
 
-  updateGame: (game: Game) => set({ game }),
+  updateGame: (game: Game) => set({ game, lockPreviewValue: null }),
+
+  setLockPreviewValue: (v: number | null) => set({ lockPreviewValue: v }),
 
   setError: (error: string | null) => set({ error }),
 

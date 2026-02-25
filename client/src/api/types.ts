@@ -1,5 +1,5 @@
 export type GamePhase = 'lobby' | 'playing' | 'finished';
-export type TurnPhase = 'rolling' | 'locking' | 'straight_choice' | 'all_match' | 'scoring';
+export type TurnPhase = 'pre_roll' | 'rolling' | 'locking' | 'straight_choice' | 'all_match' | 'scoring';
 
 export interface Die {
   value: number;
@@ -15,19 +15,19 @@ export interface Player {
 }
 
 export interface RoundState {
-  roundNumber: number;
   rollNumber: number;
   dice: Die[];
   turnPhase: TurnPhase;
   roundScore: number;
+  ready: boolean;
 }
 
 export interface Game {
   code: string;
   phase: GamePhase;
   players: Player[];
-  activeIndex: number;
-  round: RoundState;
+  roundNumber: number;
+  playerRounds: Record<string, RoundState>;
   version: number;
   roundScores: Record<string, number[]>;
 }
@@ -39,7 +39,7 @@ export interface ServerMessage {
 }
 
 export interface ClientMessage {
-  type: 'start_game' | 'roll' | 'lock_choice' | 'straight_choice' | 'ack_all_match' | 'next_turn' | 'leave_game' | 'kick_player';
+  type: 'start_game' | 'roll' | 'lock_choice' | 'straight_choice' | 'ack_all_match' | 'ready' | 'leave_game' | 'kick_player';
   lockValue?: number;
   addStraight?: boolean;
   kickTargetId?: string;
